@@ -123,9 +123,10 @@ def validate(
         | (f.high < f[["open", "close"]].max(axis=1))
     ).any():
         raise ValueError("invalid OHLCV")
-    if "ask" in f or "bid" in f:
-        if not {"bid", "ask"} <= set(f) or ((f.bid <= 0) | (f.bid > f.ask)).any():
-            raise ValueError("invalid quotes")
+    if ("ask" in f or "bid" in f) and (
+        not {"bid", "ask"} <= set(f) or ((f.bid <= 0) | (f.bid > f.ask)).any()
+    ):
+        raise ValueError("invalid quotes")
     if ("split" in f and (f.split <= 0).any()) or (
         "dividend" in f and (f.dividend < 0).any()
     ):
@@ -166,7 +167,12 @@ def save(
     f = validate(frame, asset, freq)
     payload = f.to_parquet()
     manifest = json.dumps(
-        dict(asset=asdict(asset), freq=freq, sources=sources, sha256=digest(payload)),
+        {
+            "asset": asdict(asset),
+            "freq": freq,
+            "sources": sources,
+            "sha256": digest(payload),
+        },
         sort_keys=True,
     ).encode()
     version = digest(manifest)
@@ -174,7 +180,8 @@ def save(
     preserve(root / "versions" / (version + ".json"), manifest)
     temp = root / (uuid4().hex + ".tmp")
     temp.write_bytes(payload)
-    temp.replace(root / (asset.symbol + ".parquet"))
+    suffix = ".parquet" if freq == "1d" else f".{freq}.parquet"
+    temp.replace(root / (asset.symbol + suffix))
     return version
 
 
@@ -249,9 +256,11 @@ class Archive:
         if name not in cache:
             with log.open("a") as stream:
                 stream.write(f"{name} {sha}\n")
-        with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            with z.open(name[:-4] + ".csv") as stream:
-                frame = pd.read_csv(stream, header=None, usecols=range(6))
+        with (
+            zipfile.ZipFile(io.BytesIO(payload)) as z,
+            z.open(name[:-4] + ".csv") as stream,
+        ):
+            frame = pd.read_csv(stream, header=None, usecols=range(6))
         frame.columns = ["start", *FIELDS]
         unit = "ms" if month < "2025-01" else "us"
         frame.index = (

@@ -10,7 +10,6 @@ xgboost
 cvxpy
 duckdb
 pyarrow
-ccxt
 exchange-calendars
 pandas-market-calendars
 fastapi
