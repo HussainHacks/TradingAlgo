@@ -1,0 +1,51 @@
+name: apex-quant
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run setup}
+      POSTGRES_USER: apex
+    volumes: ["ledger:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","apex"]
+      interval: 5s
+      retries: 12
+  migrate:
+    image: postgres:17-alpine
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+      APP_PASSWORD: ${APP_PASSWORD:?run setup}
+    volumes: ["./infra/001.sql:/migration.sql:ro"]
+    command: ["psql","-h","db","-U","apex","-v","ON_ERROR_STOP=1","-f","/migration.sql"]
+  desk:
+    build: .
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8042:8000"]
+    environment:
+      APEX_ADMIN: ${APEX_ADMIN:?run setup}
+      APEX_VIEW: ${APEX_VIEW:?run setup}
+      APEX_LEDGER: postgresql://desk:${APP_PASSWORD}@db/apex
+      APEX_CAPITAL: ${APEX_CAPITAL:-100000}
+    volumes: ["./.local:/app/.local"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      retries: 5
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitor]
+    volumes: ["./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro","./infra/alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    depends_on: [desk]
+  grafana:
+    image: grafana/grafana:12.3.1
+    profiles: [monitor]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?run setup}
+    volumes: ["./infra/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro"]
+    ports: ["127.0.0.1:3042:3000"]
+    depends_on: [prometheus]
+volumes:
+  ledger:

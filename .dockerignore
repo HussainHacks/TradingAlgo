@@ -1,0 +1,13 @@
+**
+!apex/
+!apex/**/*.py
+!web/
+!web/package*.json
+!web/index.html
+!web/src/
+!web/src/**
+!web/tsconfig.json
+!requirements-linux.txt
+**/__pycache__/
+web/node_modules/
+web/dist/
