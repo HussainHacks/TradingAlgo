@@ -1,0 +1,1 @@
+"""APEX Quant paper research."""

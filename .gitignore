@@ -1,0 +1,16 @@
+.venv/
+.uv/
+.local/
+.env
+__pycache__/
+*.pyc
+*.db*
+*.parquet
+.coverage*
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+test-results/
+*.log
