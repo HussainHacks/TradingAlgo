@@ -365,6 +365,7 @@ def simulate(
 ) -> pd.DataFrame:
     if (
         bars.empty
+        or "adjusted" in bars
         or bars.index.has_duplicates
         or not bars.index.is_monotonic_increasing
     ):
@@ -414,9 +415,15 @@ class Paper:
                 db.execute("SELECT pg_advisory_xact_lock(7712026)")
             else:
                 db.execute("BEGIN IMMEDIATE")
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS apex_ledger (id integer PRIMARY KEY, body text NOT NULL)"
-            )
+            if (
+                not self.pg
+                or not db.execute(
+                    "SELECT to_regclass('public.apex_ledger')"
+                ).fetchone()[0]
+            ):
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS apex_ledger (id integer PRIMARY KEY, body text NOT NULL)"
+                )
             row = db.execute("SELECT body FROM apex_ledger WHERE id=1").fetchone()
             s = json.loads(row[0]) if row else initial(self.capital)
             assert_account(s)
