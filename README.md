@@ -101,3 +101,9 @@ npm.cmd ci --ignore-scripts
 npm.cmd run build
 npm.cmd test
 ```
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).
